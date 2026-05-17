@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>CantoDrill — Cantonese Spaced Repetition</title>
+<meta name="description" content="Study conversational Cantonese with spaced repetition flashcards, quizzes, and practice dialogues.">
+<meta name="theme-color" content="#0c0f14">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>粵</text></svg>">
+<link rel="manifest" href="data:application/json;base64,eyJuYW1lIjoiQ2FudG9EcmlsbCIsInNob3J0X25hbWUiOiJDYW50b0RyaWxsIiwic3RhcnRfdXJsIjoiLiIsImRpc3BsYXkiOiJzdGFuZGFsb25lIiwiYmFja2dyb3VuZF9jb2xvciI6IiMwYzBmMTQiLCJ0aGVtZV9jb2xvciI6IiMwYzBmMTQifQ==">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body, #root { height: 100%; }
+  body { background: #0c0f14; font-family: 'Noto Sans HK', 'PingFang HK', -apple-system, sans-serif; }
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+HK:wght@400;600;700;800&display=swap');
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+  input:focus { outline: none; border-color: #e8c170 !important; }
+  button { font-family: inherit; }
+  button:active { transform: scale(0.97); }
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #2a3040; border-radius: 3px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.24.7/babel.min.js"></script>
+
+<script type="text/babel">
+const { useState, useEffect, useCallback, useRef } = React;
+
+// ─── STORAGE HELPERS (localStorage) ───
+const storage = {
+  get(key) {
+    try { const v = localStorage.getItem('cantodrill_' + key); return v ? JSON.parse(v) : null; }
+    catch { return null; }
+  },
+  set(key, val) {
+    try { localStorage.setItem('cantodrill_' + key, JSON.stringify(val)); } catch {}
+  },
+  remove(key) {
+    try { localStorage.removeItem('cantodrill_' + key); } catch {}
+  }
+};
+
+// ─── CARD DATA (Both Books) ───
+const ALL_CARDS = [
+  // Book 1 Chapter 1 - Greetings
+  {id:"b1c1_1", front:"nei5 hou2", back:"hello", chapter:"Ch.1 Greetings", book:1, cat:"greeting"},
+  {id:"b1c1_2", front:"zou2 san4", back:"good morning", chapter:"Ch.1 Greetings", book:1, cat:"greeting"},
+  {id:"b1c1_3", front:"nei5 hou2 maa3", back:"how are you?", chapter:"Ch.1 Greetings", book:1, cat:"greeting"},
+  {id:"b1c1_4", front:"gei2 hou2", back:"pretty good", chapter:"Ch.1 Greetings", book:1, cat:"greeting"},
+  {id:"b1c1_5", front:"m4 goi1", back:"thank you / excuse me", chapter:"Ch.1 Greetings", book:1, cat:"greeting"},
+  {id:"b1c1_6", front:"do1 ze6", back:"thank you (for gift)", chapter:"Ch.1 Greetings", book:1, cat:"greeting"},
+  {id:"b1c1_7", front:"baai1 baai3", back:"goodbye", chapter:"Ch.1 Greetings", book:1, cat:"greeting"},
+  {id:"b1c1_8", front:"deoi3 m4 zyu6", back:"sorry", chapter:"Ch.1 Greetings", book:1, cat:"greeting"},
+  {id:"b1c1_9", front:"m4 sai2 haak3 hei3", back:"you're welcome", chapter:"Ch.1 Greetings", book:1, cat:"greeting"},
+  {id:"b1c1_10", front:"nei5 gwai3 sing3", back:"what is your surname? (polite)", chapter:"Ch.1 Greetings", book:1, cat:"greeting"},
+
+  // Book 1 Chapter 2 - Introductions
+  {id:"b1c2_1", front:"ngo5 hai6", back:"I am", chapter:"Ch.2 Introductions", book:1, cat:"intro"},
+  {id:"b1c2_2", front:"ngo5 giu3", back:"I am called / my name is", chapter:"Ch.2 Introductions", book:1, cat:"intro"},
+  {id:"b1c2_3", front:"bin1 dou6 jan4", back:"where are you from?", chapter:"Ch.2 Introductions", book:1, cat:"intro"},
+  {id:"b1c2_4", front:"sing1 gaa1 bo1 jan4", back:"Singaporean", chapter:"Ch.2 Introductions", book:1, cat:"intro"},
+  {id:"b1c2_5", front:"hoeng1 gong2 jan4", back:"Hong Konger", chapter:"Ch.2 Introductions", book:1, cat:"intro"},
+  {id:"b1c2_6", front:"jing1 gwok3 jan4", back:"British person", chapter:"Ch.2 Introductions", book:1, cat:"intro"},
+  {id:"b1c2_7", front:"zung1 gwok3 jan4", back:"Chinese person", chapter:"Ch.2 Introductions", book:1, cat:"intro"},
+  {id:"b1c2_8", front:"nei5 zou6 mat1 je5 gaa3", back:"what do you do? (job)", chapter:"Ch.2 Introductions", book:1, cat:"intro"},
+  {id:"b1c2_9", front:"hok6 saang1", back:"student", chapter:"Ch.2 Introductions", book:1, cat:"intro"},
+  {id:"b1c2_10", front:"lou5 si1", back:"teacher", chapter:"Ch.2 Introductions", book:1, cat:"intro"},
+
+  // Book 1 Chapter 3 - Numbers & Money
+  {id:"b1c3_1", front:"jat1", back:"one (1)", chapter:"Ch.3 Numbers", book:1, cat:"number"},
+  {id:"b1c3_2", front:"ji6", back:"two (2)", chapter:"Ch.3 Numbers", book:1, cat:"number"},
+  {id:"b1c3_3", front:"saam1", back:"three (3)", chapter:"Ch.3 Numbers", book:1, cat:"number"},
+  {id:"b1c3_4", front:"sei3", back:"four (4)", chapter:"Ch.3 Numbers", book:1, cat:"number"},
+  {id:"b1c3_5", front:"ng5", back:"five (5)", chapter:"Ch.3 Numbers", book:1, cat:"number"},
+  {id:"b1c3_6", front:"luk6", back:"six (6)", chapter:"Ch.3 Numbers", book:1, cat:"number"},
+  {id:"b1c3_7", front:"cat1", back:"seven (7)", chapter:"Ch.3 Numbers", book:1, cat:"number"},
+  {id:"b1c3_8", front:"baat3", back:"eight (8)", chapter:"Ch.3 Numbers", book:1, cat:"number"},
+  {id:"b1c3_9", front:"gau2", back:"nine (9)", chapter:"Ch.3 Numbers", book:1, cat:"number"},
+  {id:"b1c3_10", front:"sap6", back:"ten (10)", chapter:"Ch.3 Numbers", book:1, cat:"number"},
+  {id:"b1c3_11", front:"gei2 do1 cin2", back:"how much money?", chapter:"Ch.3 Numbers", book:1, cat:"number"},
+  {id:"b1c3_12", front:"man1", back:"dollar (formal)", chapter:"Ch.3 Numbers", book:1, cat:"number"},
+
+  // Book 1 Chapter 4 - Food & Drink
+  {id:"b1c4_1", front:"sik6 faan6", back:"eat rice / eat a meal", chapter:"Ch.4 Food", book:1, cat:"food"},
+  {id:"b1c4_2", front:"jam2 caa4", back:"drink tea / yum cha", chapter:"Ch.4 Food", book:1, cat:"food"},
+  {id:"b1c4_3", front:"dim2 sam1", back:"dim sum", chapter:"Ch.4 Food", book:1, cat:"food"},
+  {id:"b1c4_4", front:"caa1 siu1", back:"char siu (BBQ pork)", chapter:"Ch.4 Food", book:1, cat:"food"},
+  {id:"b1c4_5", front:"haa1 gaau2", back:"shrimp dumpling (har gow)", chapter:"Ch.4 Food", book:1, cat:"food"},
+  {id:"b1c4_6", front:"siu1 maai6", back:"siu mai dumpling", chapter:"Ch.4 Food", book:1, cat:"food"},
+  {id:"b1c4_7", front:"caang2 fan2", back:"fried rice", chapter:"Ch.4 Food", book:1, cat:"food"},
+  {id:"b1c4_8", front:"tong1 min6", back:"soup noodles", chapter:"Ch.4 Food", book:1, cat:"food"},
+  {id:"b1c4_9", front:"ngo5 jiu3", back:"I want / I need", chapter:"Ch.4 Food", book:1, cat:"food"},
+  {id:"b1c4_10", front:"maai4 daan1", back:"bill please", chapter:"Ch.4 Food", book:1, cat:"food"},
+  {id:"b1c4_11", front:"hou2 hou2 sik6", back:"very delicious", chapter:"Ch.4 Food", book:1, cat:"food"},
+  {id:"b1c4_12", front:"jam2 mat1 je5", back:"what do you want to drink?", chapter:"Ch.4 Food", book:1, cat:"food"},
+
+  // Book 1 Chapter 5 - Getting Around
+  {id:"b1c5_1", front:"heoi3 bin1 dou6", back:"where are you going?", chapter:"Ch.5 Transport", book:1, cat:"transport"},
+  {id:"b1c5_2", front:"daap3 baa1 si2", back:"take the bus", chapter:"Ch.5 Transport", book:1, cat:"transport"},
+  {id:"b1c5_3", front:"daap3 dik1 si2", back:"take a taxi", chapter:"Ch.5 Transport", book:1, cat:"transport"},
+  {id:"b1c5_4", front:"daap3 dei6 tit3", back:"take the MTR", chapter:"Ch.5 Transport", book:1, cat:"transport"},
+  {id:"b1c5_5", front:"zo2 zyun3", back:"turn left", chapter:"Ch.5 Transport", book:1, cat:"transport"},
+  {id:"b1c5_6", front:"jau6 zyun3", back:"turn right", chapter:"Ch.5 Transport", book:1, cat:"transport"},
+  {id:"b1c5_7", front:"jat1 zik6 heoi3", back:"go straight", chapter:"Ch.5 Transport", book:1, cat:"transport"},
+  {id:"b1c5_8", front:"hai2 bin1 dou6", back:"where is it?", chapter:"Ch.5 Transport", book:1, cat:"transport"},
+  {id:"b1c5_9", front:"gei2 jyun5", back:"how far?", chapter:"Ch.5 Transport", book:1, cat:"transport"},
+  {id:"b1c5_10", front:"jiu3 gei2 noi6", back:"how long does it take?", chapter:"Ch.5 Transport", book:1, cat:"transport"},
+
+  // Book 1 Chapter 6 - Shopping
+  {id:"b1c6_1", front:"maai5 je5", back:"go shopping", chapter:"Ch.6 Shopping", book:1, cat:"shopping"},
+  {id:"b1c6_2", front:"gei2 do1 cin2", back:"how much?", chapter:"Ch.6 Shopping", book:1, cat:"shopping"},
+  {id:"b1c6_3", front:"taai3 gwai3", back:"too expensive", chapter:"Ch.6 Shopping", book:1, cat:"shopping"},
+  {id:"b1c6_4", front:"peng4 di1", back:"cheaper", chapter:"Ch.6 Shopping", book:1, cat:"shopping"},
+  {id:"b1c6_5", front:"daai6", back:"big / large", chapter:"Ch.6 Shopping", book:1, cat:"shopping"},
+  {id:"b1c6_6", front:"sai3", back:"small", chapter:"Ch.6 Shopping", book:1, cat:"shopping"},
+  {id:"b1c6_7", front:"ngaam1", back:"correct / fits", chapter:"Ch.6 Shopping", book:1, cat:"shopping"},
+  {id:"b1c6_8", front:"jau5 mou5", back:"do you have?", chapter:"Ch.6 Shopping", book:1, cat:"shopping"},
+  {id:"b1c6_9", front:"ngo5 soeng2 maai5", back:"I want to buy", chapter:"Ch.6 Shopping", book:1, cat:"shopping"},
+  {id:"b1c6_10", front:"tai2 haa5", back:"let me take a look", chapter:"Ch.6 Shopping", book:1, cat:"shopping"},
+
+  // Book 1 Chapter 7 - Family
+  {id:"b1c7_1", front:"baa4 baa1", back:"dad", chapter:"Ch.7 Family", book:1, cat:"family"},
+  {id:"b1c7_2", front:"maa4 maa1", back:"mum", chapter:"Ch.7 Family", book:1, cat:"family"},
+  {id:"b1c7_3", front:"go1 go1", back:"older brother", chapter:"Ch.7 Family", book:1, cat:"family"},
+  {id:"b1c7_4", front:"ze2 ze1", back:"older sister", chapter:"Ch.7 Family", book:1, cat:"family"},
+  {id:"b1c7_5", front:"dai6 dai2", back:"younger brother", chapter:"Ch.7 Family", book:1, cat:"family"},
+  {id:"b1c7_6", front:"mui4 mui2", back:"younger sister", chapter:"Ch.7 Family", book:1, cat:"family"},
+  {id:"b1c7_7", front:"gaa1 jan4", back:"family members", chapter:"Ch.7 Family", book:1, cat:"family"},
+  {id:"b1c7_8", front:"nei5 jau5 mou5 hing1 dai6 ze2 mui6", back:"do you have siblings?", chapter:"Ch.7 Family", book:1, cat:"family"},
+  {id:"b1c7_9", front:"je4 je2", back:"grandpa (paternal)", chapter:"Ch.7 Family", book:1, cat:"family"},
+  {id:"b1c7_10", front:"maa4 maa2", back:"grandma (paternal)", chapter:"Ch.7 Family", book:1, cat:"family"},
+
+  // Book 1 Chapter 8 - Weather & Time
+  {id:"b1c8_1", front:"tin1 hei3", back:"weather", chapter:"Ch.8 Weather", book:1, cat:"weather"},
+  {id:"b1c8_2", front:"gam1 jat6", back:"today", chapter:"Ch.8 Weather", book:1, cat:"weather"},
+  {id:"b1c8_3", front:"ting1 jat6", back:"tomorrow", chapter:"Ch.8 Weather", book:1, cat:"weather"},
+  {id:"b1c8_4", front:"kam4 jat6", back:"yesterday", chapter:"Ch.8 Weather", book:1, cat:"weather"},
+  {id:"b1c8_5", front:"jit6", back:"hot", chapter:"Ch.8 Weather", book:1, cat:"weather"},
+  {id:"b1c8_6", front:"laang5", back:"cold", chapter:"Ch.8 Weather", book:1, cat:"weather"},
+  {id:"b1c8_7", front:"lok6 jyu5", back:"raining", chapter:"Ch.8 Weather", book:1, cat:"weather"},
+  {id:"b1c8_8", front:"gei2 dim2", back:"what time is it?", chapter:"Ch.8 Weather", book:1, cat:"weather"},
+  {id:"b1c8_9", front:"dim2 jung1", back:"o'clock", chapter:"Ch.8 Weather", book:1, cat:"weather"},
+  {id:"b1c8_10", front:"ji4 gaa1", back:"now", chapter:"Ch.8 Weather", book:1, cat:"weather"},
+
+  // Book 1 Chapter 9 - Hobbies
+  {id:"b1c9_1", front:"nei5 zung1 ji3 mat1 je5", back:"what do you like?", chapter:"Ch.9 Hobbies", book:1, cat:"hobby"},
+  {id:"b1c9_2", front:"tai2 hei3", back:"watch a movie", chapter:"Ch.9 Hobbies", book:1, cat:"hobby"},
+  {id:"b1c9_3", front:"teng1 jam1 ngok6", back:"listen to music", chapter:"Ch.9 Hobbies", book:1, cat:"hobby"},
+  {id:"b1c9_4", front:"da2 bo1", back:"play ball", chapter:"Ch.9 Hobbies", book:1, cat:"hobby"},
+  {id:"b1c9_5", front:"jau4 seoi2", back:"swim", chapter:"Ch.9 Hobbies", book:1, cat:"hobby"},
+  {id:"b1c9_6", front:"paak3 ziu2", back:"take photos", chapter:"Ch.9 Hobbies", book:1, cat:"hobby"},
+  {id:"b1c9_7", front:"heoi3 leoi5 hang4", back:"go travelling", chapter:"Ch.9 Hobbies", book:1, cat:"hobby"},
+  {id:"b1c9_8", front:"zung1 ji3", back:"to like", chapter:"Ch.9 Hobbies", book:1, cat:"hobby"},
+  {id:"b1c9_9", front:"m4 zung1 ji3", back:"don't like", chapter:"Ch.9 Hobbies", book:1, cat:"hobby"},
+  {id:"b1c9_10", front:"hou2 zung1 ji3", back:"really like", chapter:"Ch.9 Hobbies", book:1, cat:"hobby"},
+
+  // Book 1 Chapter 10 - Daily Routine & Tense
+  {id:"b1c10_1", front:"hei2 san1", back:"wake up", chapter:"Ch.10 Daily", book:1, cat:"daily"},
+  {id:"b1c10_2", front:"fan3 gaau3", back:"go to sleep", chapter:"Ch.10 Daily", book:1, cat:"daily"},
+  {id:"b1c10_3", front:"sik6 zou2 caan1", back:"eat breakfast", chapter:"Ch.10 Daily", book:1, cat:"daily"},
+  {id:"b1c10_4", front:"sik6 aan3 zau3", back:"eat lunch", chapter:"Ch.10 Daily", book:1, cat:"daily"},
+  {id:"b1c10_5", front:"sik6 maan5 faan6", back:"eat dinner", chapter:"Ch.10 Daily", book:1, cat:"daily"},
+  {id:"b1c10_6", front:"faan1 gung1", back:"go to work", chapter:"Ch.10 Daily", book:1, cat:"daily"},
+  {id:"b1c10_7", front:"fong3 gung1", back:"finish work", chapter:"Ch.10 Daily", book:1, cat:"daily"},
+  {id:"b1c10_8", front:"zo2", back:"(past tense marker — did)", chapter:"Ch.10 Daily", book:1, cat:"daily"},
+  {id:"b1c10_9", front:"gan2", back:"(ongoing marker — doing)", chapter:"Ch.10 Daily", book:1, cat:"daily"},
+  {id:"b1c10_10", front:"wui5", back:"(future marker — will)", chapter:"Ch.10 Daily", book:1, cat:"daily"},
+
+  // Book 2 - Pronunciation & Tones
+  {id:"b2t_1", front:"Tone 1 (55)", back:"High level — sī (poem)", chapter:"Tones", book:2, cat:"tone"},
+  {id:"b2t_2", front:"Tone 2 (25)", back:"High rising — sí (history)", chapter:"Tones", book:2, cat:"tone"},
+  {id:"b2t_3", front:"Tone 3 (33)", back:"Mid level — si (to try)", chapter:"Tones", book:2, cat:"tone"},
+  {id:"b2t_4", front:"Tone 4 (21)", back:"Low falling — sìh (time)", chapter:"Tones", book:2, cat:"tone"},
+  {id:"b2t_5", front:"Tone 5 (23)", back:"Low rising — síh (city/market)", chapter:"Tones", book:2, cat:"tone"},
+  {id:"b2t_6", front:"Tone 6 (22)", back:"Low level — sih (matter/event)", chapter:"Tones", book:2, cat:"tone"},
+
+  // Book 2 - Sentence Patterns
+  {id:"b2s_1", front:"...hai6 m4 hai6...?", back:"Is it...? (yes/no question)", chapter:"Patterns", book:2, cat:"pattern"},
+  {id:"b2s_2", front:"...jau5 mou5...?", back:"Do you have...? (have/not have)", chapter:"Patterns", book:2, cat:"pattern"},
+  {id:"b2s_3", front:"...得唔得 dak1 m4 dak1?", back:"Is it OK? / Can I?", chapter:"Patterns", book:2, cat:"pattern"},
+  {id:"b2s_4", front:"...定係 ding6 hai6...?", back:"...or...? (choice question)", chapter:"Patterns", book:2, cat:"pattern"},
+  {id:"b2s_5", front:"因為 jan1 wai6...所以 so2 ji5...", back:"because...therefore...", chapter:"Patterns", book:2, cat:"pattern"},
+  {id:"b2s_6", front:"雖然 seoi1 jin4...但係 daan6 hai6...", back:"although...but...", chapter:"Patterns", book:2, cat:"pattern"},
+  {id:"b2s_7", front:"如果 jyu4 gwo2...就 zau6...", back:"if...then...", chapter:"Patterns", book:2, cat:"pattern"},
+  {id:"b2s_8", front:"越嚟越 jyut6 lai4 jyut6", back:"more and more", chapter:"Patterns", book:2, cat:"pattern"},
+
+  // Book 2 - Classifiers / Measure Words
+  {id:"b2m_1", front:"go3", back:"general classifier (people, things)", chapter:"Classifiers", book:2, cat:"classifier"},
+  {id:"b2m_2", front:"bui1", back:"cup/glass of", chapter:"Classifiers", book:2, cat:"classifier"},
+  {id:"b2m_3", front:"wun2", back:"bowl of", chapter:"Classifiers", book:2, cat:"classifier"},
+  {id:"b2m_4", front:"gaan1", back:"classifier for rooms/buildings", chapter:"Classifiers", book:2, cat:"classifier"},
+  {id:"b2m_5", front:"ga3", back:"classifier for vehicles", chapter:"Classifiers", book:2, cat:"classifier"},
+  {id:"b2m_6", front:"zoeng1", back:"classifier for flat things (paper, tickets)", chapter:"Classifiers", book:2, cat:"classifier"},
+  {id:"b2m_7", front:"tiu4", back:"classifier for long things (roads, fish)", chapter:"Classifiers", book:2, cat:"classifier"},
+  {id:"b2m_8", front:"gin6", back:"classifier for clothing", chapter:"Classifiers", book:2, cat:"classifier"},
+
+  // Book 2 - Adjectives & Descriptions
+  {id:"b2a_1", front:"leng3", back:"beautiful / pretty", chapter:"Adjectives", book:2, cat:"adjective"},
+  {id:"b2a_2", front:"gwai3", back:"expensive", chapter:"Adjectives", book:2, cat:"adjective"},
+  {id:"b2a_3", front:"peng4", back:"cheap", chapter:"Adjectives", book:2, cat:"adjective"},
+  {id:"b2a_4", front:"faai3", back:"fast", chapter:"Adjectives", book:2, cat:"adjective"},
+  {id:"b2a_5", front:"maan6", back:"slow", chapter:"Adjectives", book:2, cat:"adjective"},
+  {id:"b2a_6", front:"gou1", back:"tall", chapter:"Adjectives", book:2, cat:"adjective"},
+  {id:"b2a_7", front:"ngai2", back:"short (height)", chapter:"Adjectives", book:2, cat:"adjective"},
+  {id:"b2a_8", front:"hou2 leng3", back:"very beautiful", chapter:"Adjectives", book:2, cat:"adjective"},
+  {id:"b2a_9", front:"hou2 hou2", back:"very good", chapter:"Adjectives", book:2, cat:"adjective"},
+  {id:"b2a_10", front:"m4 hou2", back:"not good / bad", chapter:"Adjectives", book:2, cat:"adjective"},
+];
+
+// ─── DIALOGUE DATA ───
+const DIALOGUES = [
+  {
+    id: "d1", title: "Ordering Dim Sum", chapter: "Ch.4 Food",
+    lines: [
+      {speaker:"Waiter", jyutping:"nei5 hou2, sik6 mat1 je5 aa3?", english:"Hello, what would you like to eat?"},
+      {speaker:"You", jyutping:"ngo5 jiu3 jat1 lung4 haa1 gaau2", english:"I want one basket of har gow"},
+      {speaker:"Waiter", jyutping:"jiu3 m4 jiu3 siu1 maai6?", english:"Do you want siu mai?"},
+      {speaker:"You", jyutping:"jiu3, m4 goi1", english:"Yes, thank you"},
+      {speaker:"Waiter", jyutping:"jam2 mat1 je5?", english:"What do you want to drink?"},
+      {speaker:"You", jyutping:"jat1 bui1 caa4, m4 goi1", english:"One cup of tea, thanks"},
+    ]
+  },
+  {
+    id: "d2", title: "Meeting Someone New", chapter: "Ch.2 Introductions",
+    lines: [
+      {speaker:"Them", jyutping:"nei5 hou2! ngo5 giu3 Wing4", english:"Hello! My name is Wing"},
+      {speaker:"You", jyutping:"nei5 hou2! ngo5 giu3..., nei5 hai6 bin1 dou6 jan4?", english:"Hello! I'm called..., where are you from?"},
+      {speaker:"Them", jyutping:"ngo5 hai6 hoeng1 gong2 jan4. nei5 ne1?", english:"I'm from Hong Kong. You?"},
+      {speaker:"You", jyutping:"ngo5 hai6 sing1 gaa1 bo1 jan4", english:"I'm Singaporean"},
+      {speaker:"Them", jyutping:"nei5 zou6 mat1 je5 gaa3?", english:"What do you do?"},
+      {speaker:"You", jyutping:"ngo5 hai6 hok6 saang1", english:"I'm a student"},
+    ]
+  },
+  {
+    id: "d3", title: "Taking a Taxi", chapter: "Ch.5 Transport",
+    lines: [
+      {speaker:"You", jyutping:"m4 goi1, ngo5 jiu3 heoi3 zim1 saa1 zeoi2", english:"Excuse me, I need to go to Tsim Sha Tsui"},
+      {speaker:"Driver", jyutping:"hou2, soeng5 ce1 laa1", english:"OK, get in"},
+      {speaker:"You", jyutping:"jiu3 gei2 noi6?", english:"How long will it take?"},
+      {speaker:"Driver", jyutping:"daai6 koi3 ji6 sap6 fan1 zung1", english:"About 20 minutes"},
+      {speaker:"You", jyutping:"gei2 do1 cin2?", english:"How much?"},
+      {speaker:"Driver", jyutping:"ng5 sap6 ng5 man1", english:"55 dollars"},
+      {speaker:"You", jyutping:"hou2, do1 ze6", english:"OK, thank you"},
+    ]
+  },
+];
+
+// ─── SPACED REPETITION ENGINE (SM-2) ───
+const SM2 = {
+  defaultCard: () => ({ ease: 2.5, interval: 0, repetitions: 0, due: Date.now(), lastReview: null }),
+  review(card, quality) {
+    let { ease, interval, repetitions } = card;
+    if (quality < 3) {
+      repetitions = 0;
+      interval = 1;
+    } else {
+      if (repetitions === 0) interval = 1;
+      else if (repetitions === 1) interval = 6;
+      else interval = Math.round(interval * ease);
+      repetitions++;
+    }
+    ease = Math.max(1.3, ease + (0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02)));
+    // Use days for real spaced repetition
+    const due = Date.now() + interval * 24 * 60 * 60 * 1000;
+    return { ease, interval, repetitions, due, lastReview: Date.now() };
+  }
+};
+
+// ─── COLORS ───
+const C = {
+  bg: "#0c0f14", card: "#161b24", cardHover: "#1c2330",
+  accent: "#e8c170", accentDim: "#c4993d",
+  green: "#5fcf80", red: "#f06060", blue: "#5ba4f0",
+  text: "#e8e4dc", textDim: "#8890a0", border: "#2a3040",
+};
+
+// ─── HELPERS ───
+const btnStyle = (bg, fg) => ({
+  background: bg || "transparent", color: fg || C.text,
+  border: `1px solid ${C.border}`, borderRadius: 10,
+  padding: "10px 20px", cursor: "pointer",
+  fontSize: 14, fontWeight: 600, transition: "all 0.2s", lineHeight: 1.4,
+});
+const pillStyle = (active) => ({
+  background: active ? C.accent : "transparent",
+  color: active ? C.bg : C.textDim,
+  border: `1px solid ${active ? C.accent : C.border}`,
+  borderRadius: 20, padding: "6px 14px", cursor: "pointer",
+  fontSize: 12, fontWeight: 600, transition: "all 0.2s", whiteSpace: "nowrap",
+});
+
+function shuffleArr(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// ─── STUDY COMPONENT ───
+function StudyView({ mode, cards, dueCards, srsData, saveSrs, sessionStats, saveStats, onBack }) {
+  const [idx, setIdx] = useState(0);
+  const [revealed, setRevealed] = useState(false);
+  const [input, setInput] = useState("");
+  const [feedback, setFeedback] = useState(null);
+  const [mcqOptions, setMcqOptions] = useState([]);
+  const [mcqSelected, setMcqSelected] = useState(null);
+
+  const queue = mode === "flashcard" ? (dueCards.length > 0 ? dueCards : cards) : cards;
+  const [shuffled] = useState(() => shuffleArr(queue));
+
+  useEffect(() => {
+    if (mode === "mcq" && shuffled[idx]) {
+      const correct = shuffled[idx];
+      const wrongs = cards.filter(c => c.id !== correct.id).sort(() => Math.random() - 0.5).slice(0, 3);
+      setMcqOptions(shuffleArr([correct, ...wrongs]));
+    }
+  }, [idx, mode]);
+
+  const current = shuffled[idx];
+  if (!current) {
+    return (
+      <div style={{ background: C.bg, minHeight: "100vh", color: C.text, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", padding: 20 }}>
+        <div style={{ fontSize: 48, marginBottom: 16 }}>🎉</div>
+        <h2 style={{ color: C.accent, marginBottom: 8 }}>All caught up!</h2>
+        <p style={{ color: C.textDim, textAlign: "center", marginBottom: 24 }}>No cards due right now. Come back later or try a different mode.</p>
+        <button onClick={onBack} style={btnStyle(C.accent, C.bg)}>Back to Home</button>
+      </div>
+    );
+  }
+
+  const handleSrsReview = (quality) => {
+    const prev = srsData[current.id] || SM2.defaultCard();
+    const next = SM2.review(prev, quality);
+    const nd = { ...srsData, [current.id]: next };
+    saveSrs(nd);
+    const isCorrect = quality >= 3;
+    const ns = {
+      ...sessionStats,
+      reviewed: sessionStats.reviewed + 1,
+      correct: sessionStats.correct + (isCorrect ? 1 : 0),
+      wrong: sessionStats.wrong + (isCorrect ? 0 : 1),
+      streak: isCorrect ? sessionStats.streak + 1 : 0,
+      bestStreak: isCorrect ? Math.max(sessionStats.bestStreak, sessionStats.streak + 1) : sessionStats.bestStreak,
+    };
+    saveStats(ns);
+    if (mode === "flashcard") advance();
+  };
+
+  const advance = () => {
+    setRevealed(false); setInput(""); setFeedback(null); setMcqSelected(null);
+    setIdx(i => (i + 1) % shuffled.length);
+  };
+
+  const checkFillin = () => {
+    const correct = current.back.toLowerCase().replace(/[^a-z0-9 ]/g, "").trim();
+    const answer = input.toLowerCase().replace(/[^a-z0-9 ]/g, "").trim();
+    const isCorrect = answer === correct || (correct.includes(answer) && answer.length > correct.length * 0.5);
+    setFeedback(isCorrect ? "correct" : "wrong");
+    handleSrsReview(isCorrect ? 4 : 0);
+  };
+
+  const modeTitles = { flashcard: "Flashcards", mcq: "Multiple Choice", fillin: "Fill in the Blank" };
+
+  return (
+    <div style={{ background: C.bg, minHeight: "100vh", color: C.text, padding: 0 }}>
+      <div style={{ maxWidth: 520, margin: "0 auto", padding: "24px 20px" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
+          <button onClick={onBack} style={{ ...btnStyle(), border: "none", padding: "8px 0", fontSize: 14 }}>← Back</button>
+          <span style={{ fontSize: 13, color: C.textDim }}>{modeTitles[mode]} · {idx + 1}/{shuffled.length}</span>
+        </div>
+        <div style={{ background: C.border, borderRadius: 4, height: 4, marginBottom: 24, overflow: "hidden" }}>
+          <div style={{ background: C.accent, height: "100%", width: `${((idx + 1) / shuffled.length) * 100}%`, borderRadius: 4, transition: "width 0.3s" }} />
+        </div>
+        <div style={{ fontSize: 11, color: C.textDim, textAlign: "center", marginBottom: 8, textTransform: "uppercase", letterSpacing: 1 }}>
+          {current.chapter}
+        </div>
+
+        {/* FLASHCARD */}
+        {mode === "flashcard" && (
+          <>
+            <div onClick={() => setRevealed(true)}
+              style={{
+                background: C.card, borderRadius: 16, padding: "48px 24px", textAlign: "center",
+                cursor: "pointer", border: `1px solid ${C.border}`, minHeight: 200,
+                display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center",
+              }}>
+              <div style={{ fontSize: 28, fontWeight: 700, marginBottom: 16 }}>{current.front}</div>
+              {revealed ? (
+                <div style={{ fontSize: 20, color: C.accent, fontWeight: 600, animation: "fadeIn 0.3s" }}>{current.back}</div>
+              ) : (
+                <div style={{ fontSize: 13, color: C.textDim }}>tap to reveal</div>
+              )}
+            </div>
+            {revealed && (
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 8, marginTop: 16 }}>
+                {[
+                  { label: "Again", q: 0, bg: C.red },
+                  { label: "Hard", q: 3, bg: "#d4944c" },
+                  { label: "Good", q: 4, bg: C.blue },
+                  { label: "Easy", q: 5, bg: C.green },
+                ].map(b => (
+                  <button key={b.label} onClick={() => handleSrsReview(b.q)}
+                    style={{ ...btnStyle(b.bg, "#fff"), borderColor: b.bg, fontSize: 13, padding: "12px 8px" }}>
+                    {b.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+
+        {/* MCQ */}
+        {mode === "mcq" && (
+          <>
+            <div style={{ background: C.card, borderRadius: 16, padding: "40px 24px", textAlign: "center", border: `1px solid ${C.border}`, marginBottom: 16 }}>
+              <div style={{ fontSize: 13, color: C.textDim, marginBottom: 8 }}>What does this mean?</div>
+              <div style={{ fontSize: 26, fontWeight: 700 }}>{current.front}</div>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              {mcqOptions.map(opt => {
+                let bg = C.card, border = C.border;
+                if (mcqSelected !== null) {
+                  if (opt.id === current.id) { bg = C.green + "33"; border = C.green; }
+                  else if (opt.id === mcqSelected && opt.id !== current.id) { bg = C.red + "33"; border = C.red; }
+                }
+                return (
+                  <button key={opt.id} disabled={mcqSelected !== null}
+                    onClick={() => { setMcqSelected(opt.id); handleSrsReview(opt.id === current.id ? 4 : 0); }}
+                    style={{
+                      background: bg, border: `1px solid ${border}`, borderRadius: 12,
+                      padding: "14px 18px", textAlign: "left", cursor: mcqSelected !== null ? "default" : "pointer",
+                      color: C.text, fontSize: 15, transition: "all 0.2s",
+                    }}>
+                    {opt.back}
+                  </button>
+                );
+              })}
+            </div>
+            {mcqSelected !== null && (
+              <button onClick={advance} style={{ ...btnStyle(C.accent, C.bg), width: "100%", marginTop: 16, borderColor: C.accent }}>Next →</button>
+            )}
+          </>
+        )}
+
+        {/* FILL-IN */}
+        {mode === "fillin" && (
+          <>
+            <div style={{ background: C.card, borderRadius: 16, padding: "40px 24px", textAlign: "center", border: `1px solid ${C.border}`, marginBottom: 16 }}>
+              <div style={{ fontSize: 13, color: C.textDim, marginBottom: 8 }}>Translate to English</div>
+              <div style={{ fontSize: 26, fontWeight: 700 }}>{current.front}</div>
+            </div>
+            {feedback === null ? (
+              <div style={{ display: "flex", gap: 8 }}>
+                <input value={input} onChange={e => setInput(e.target.value)}
+                  onKeyDown={e => e.key === "Enter" && input.trim() && checkFillin()}
+                  placeholder="Type your answer..."
+                  style={{
+                    flex: 1, background: C.card, border: `1px solid ${C.border}`, borderRadius: 10,
+                    padding: "12px 16px", color: C.text, fontSize: 15, outline: "none",
+                  }} />
+                <button onClick={checkFillin} disabled={!input.trim()} style={btnStyle(C.accent, C.bg)}>Check</button>
+              </div>
+            ) : (
+              <div>
+                <div style={{
+                  background: feedback === "correct" ? C.green + "22" : C.red + "22",
+                  border: `1px solid ${feedback === "correct" ? C.green : C.red}`,
+                  borderRadius: 12, padding: 16, textAlign: "center", marginBottom: 12,
+                }}>
+                  <div style={{ fontSize: 15, fontWeight: 700, color: feedback === "correct" ? C.green : C.red }}>
+                    {feedback === "correct" ? "Correct! ✓" : "Not quite ✗"}
+                  </div>
+                  <div style={{ fontSize: 14, color: C.textDim, marginTop: 6 }}>Answer: <b style={{ color: C.text }}>{current.back}</b></div>
+                </div>
+                <button onClick={advance} style={{ ...btnStyle(C.accent, C.bg), width: "100%", borderColor: C.accent }}>Next →</button>
+              </div>
+            )}
+          </>
+        )}
+
+        {sessionStats.streak > 1 && (
+          <div style={{ textAlign: "center", marginTop: 16, fontSize: 13, color: C.accent, fontWeight: 700 }}>
+            🔥 {sessionStats.streak} streak!
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── DIALOGUE COMPONENT ───
+function DialogueView({ dialogues, idx, setIdx, onBack }) {
+  const [revealedLines, setRevealedLines] = useState(1);
+  const [showJyutping, setShowJyutping] = useState(true);
+  const d = dialogues[idx];
+
+  return (
+    <div style={{ background: C.bg, minHeight: "100vh", color: C.text, padding: 0 }}>
+      <div style={{ maxWidth: 520, margin: "0 auto", padding: "24px 20px" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
+          <button onClick={onBack} style={{ ...btnStyle(), border: "none", padding: "8px 0" }}>← Back</button>
+          <button onClick={() => setShowJyutping(!showJyutping)}
+            style={{ ...btnStyle(), fontSize: 12, padding: "6px 12px" }}>
+            {showJyutping ? "Hide" : "Show"} Jyutping
+          </button>
+        </div>
+        <h2 style={{ fontSize: 20, fontWeight: 800, color: C.accent, margin: "0 0 4px" }}>{d.title}</h2>
+        <div style={{ fontSize: 12, color: C.textDim, marginBottom: 24 }}>{d.chapter}</div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          {d.lines.slice(0, revealedLines).map((line, i) => {
+            const isYou = line.speaker === "You";
+            return (
+              <div key={i} style={{
+                display: "flex", flexDirection: "column",
+                alignItems: isYou ? "flex-end" : "flex-start",
+                animation: "fadeIn 0.3s",
+              }}>
+                <div style={{ fontSize: 11, color: C.textDim, marginBottom: 4, fontWeight: 600 }}>{line.speaker}</div>
+                <div style={{
+                  background: isYou ? C.accent + "22" : C.card,
+                  border: `1px solid ${isYou ? C.accentDim : C.border}`,
+                  borderRadius: 14, borderTopLeftRadius: isYou ? 14 : 4, borderTopRightRadius: isYou ? 4 : 14,
+                  padding: "12px 16px", maxWidth: "85%",
+                }}>
+                  {showJyutping && <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 4 }}>{line.jyutping}</div>}
+                  <div style={{ fontSize: 13, color: C.textDim }}>{line.english}</div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <div style={{ display: "flex", gap: 8, marginTop: 24 }}>
+          {revealedLines < d.lines.length ? (
+            <button onClick={() => setRevealedLines(r => r + 1)}
+              style={{ ...btnStyle(C.accent, C.bg), flex: 1, borderColor: C.accent }}>Next line →</button>
+          ) : (
+            <button onClick={() => { setRevealedLines(1); setIdx((idx + 1) % dialogues.length); }}
+              style={{ ...btnStyle(C.accent, C.bg), flex: 1, borderColor: C.accent }}>Next dialogue →</button>
+          )}
+        </div>
+        <div style={{ marginTop: 24, display: "flex", gap: 8 }}>
+          {dialogues.map((dl, i) => (
+            <button key={dl.id} onClick={() => { setIdx(i); setRevealedLines(1); }}
+              style={{
+                ...btnStyle(i === idx ? C.accent : C.card, i === idx ? C.bg : C.textDim),
+                flex: 1, fontSize: 11, padding: "8px 6px",
+                borderColor: i === idx ? C.accent : C.border,
+              }}>
+              {dl.title}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── MAIN APP ───
+function App() {
+  const [view, setView] = useState("home");
+  const [srsData, setSrsData] = useState(() => storage.get("srs") || {});
+  const [sessionStats, setSessionStats] = useState(() => storage.get("stats") || { reviewed: 0, correct: 0, wrong: 0, streak: 0, bestStreak: 0 });
+  const [selectedChapters, setSelectedChapters] = useState(new Set());
+  const [quizMode, setQuizMode] = useState("flashcard");
+  const [dialogueIdx, setDialogueIdx] = useState(0);
+
+  const saveSrs = useCallback((d) => { setSrsData(d); storage.set("srs", d); }, []);
+  const saveStats = useCallback((s) => { setSessionStats(s); storage.set("stats", s); }, []);
+
+  const chapters = [...new Set(ALL_CARDS.map(c => c.chapter))];
+  const activeCards = selectedChapters.size === 0
+    ? ALL_CARDS
+    : ALL_CARDS.filter(c => selectedChapters.has(c.chapter));
+
+  const getDueCards = () => {
+    return activeCards.filter(c => {
+      const s = srsData[c.id];
+      return !s || s.due <= Date.now();
+    }).sort((a, b) => {
+      const sa = srsData[a.id], sb = srsData[b.id];
+      if (!sa && sb) return -1;
+      if (sa && !sb) return 1;
+      if (!sa && !sb) return 0;
+      return sa.due - sb.due;
+    });
+  };
+
+  const getStats = () => {
+    let newCards = 0, learning = 0, mastered = 0;
+    activeCards.forEach(c => {
+      const s = srsData[c.id];
+      if (!s) newCards++;
+      else if (s.repetitions >= 3) mastered++;
+      else learning++;
+    });
+    return { newCards, learning, mastered, total: activeCards.length };
+  };
+
+  const resetProgress = () => {
+    setSrsData({});
+    setSessionStats({ reviewed: 0, correct: 0, wrong: 0, streak: 0, bestStreak: 0 });
+    storage.set("srs", {});
+    storage.set("stats", { reviewed: 0, correct: 0, wrong: 0, streak: 0, bestStreak: 0 });
+  };
+
+  // ─── HOME ───
+  if (view === "home") {
+    const stats = getStats();
+    const dueCount = getDueCards().length;
+    return (
+      <div style={{ background: C.bg, minHeight: "100vh", color: C.text, padding: 0 }}>
+        <div style={{ maxWidth: 520, margin: "0 auto", padding: "40px 20px" }}>
+          <div style={{ textAlign: "center", marginBottom: 40 }}>
+            <div style={{ fontSize: 40, marginBottom: 8 }}>粵</div>
+            <h1 style={{ fontSize: 28, fontWeight: 800, margin: 0, letterSpacing: -0.5, color: C.accent }}>CantoDrill</h1>
+            <p style={{ color: C.textDim, fontSize: 14, margin: "8px 0 0" }}>Spaced repetition for Cantonese</p>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 8, marginBottom: 32 }}>
+            {[
+              { label: "New", val: stats.newCards, color: C.blue },
+              { label: "Learning", val: stats.learning, color: C.accent },
+              { label: "Mastered", val: stats.mastered, color: C.green },
+              { label: "Due Now", val: dueCount, color: C.red },
+            ].map(s => (
+              <div key={s.label} style={{ background: C.card, borderRadius: 12, padding: "14px 10px", textAlign: "center" }}>
+                <div style={{ fontSize: 22, fontWeight: 800, color: s.color }}>{s.val}</div>
+                <div style={{ fontSize: 11, color: C.textDim, marginTop: 4 }}>{s.label}</div>
+              </div>
+            ))}
+          </div>
+
+          <div style={{ marginBottom: 24 }}>
+            <div style={{ fontSize: 12, color: C.textDim, marginBottom: 8, fontWeight: 600, textTransform: "uppercase", letterSpacing: 1 }}>
+              Filter by chapter
+            </div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+              <button onClick={() => setSelectedChapters(new Set())} style={pillStyle(selectedChapters.size === 0)}>All</button>
+              {chapters.map(ch => (
+                <button key={ch} onClick={() => {
+                  const s = new Set(selectedChapters);
+                  s.has(ch) ? s.delete(ch) : s.add(ch);
+                  setSelectedChapters(s);
+                }} style={pillStyle(selectedChapters.has(ch))}>{ch}</button>
+              ))}
+            </div>
+          </div>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <button onClick={() => { setQuizMode("flashcard"); setView("study"); }}
+              style={{ ...btnStyle(C.accent, C.bg), fontSize: 16, padding: "16px", borderColor: C.accent }}>
+              🧠 Study Flashcards {dueCount > 0 && `(${dueCount} due)`}
+            </button>
+            <button onClick={() => { setQuizMode("mcq"); setView("study"); }}
+              style={{ ...btnStyle(C.card, C.text), fontSize: 15, padding: "14px" }}>
+              📝 Multiple Choice Quiz
+            </button>
+            <button onClick={() => { setQuizMode("fillin"); setView("study"); }}
+              style={{ ...btnStyle(C.card, C.text), fontSize: 15, padding: "14px" }}>
+              ✏️ Fill in the Blank
+            </button>
+            <button onClick={() => setView("dialogue")}
+              style={{ ...btnStyle(C.card, C.text), fontSize: 15, padding: "14px" }}>
+              💬 Practice Dialogues
+            </button>
+            <button onClick={() => setView("stats")}
+              style={{ ...btnStyle(C.card, C.text), fontSize: 15, padding: "14px" }}>
+              📊 Progress & Stats
+            </button>
+          </div>
+
+          {sessionStats.reviewed > 0 && (
+            <div style={{ marginTop: 24, background: C.card, borderRadius: 12, padding: 16, textAlign: "center" }}>
+              <div style={{ fontSize: 12, color: C.textDim, marginBottom: 6 }}>This session</div>
+              <span style={{ color: C.green, fontWeight: 700 }}>{sessionStats.correct} correct</span>
+              <span style={{ color: C.textDim, margin: "0 8px" }}>·</span>
+              <span style={{ color: C.red, fontWeight: 700 }}>{sessionStats.wrong} wrong</span>
+              <span style={{ color: C.textDim, margin: "0 8px" }}>·</span>
+              <span style={{ color: C.accent, fontWeight: 700 }}>🔥 {sessionStats.bestStreak} best streak</span>
+            </div>
+          )}
+
+          <button onClick={resetProgress}
+            style={{ ...btnStyle(), fontSize: 12, color: C.textDim, border: "none", marginTop: 20, width: "100%", textAlign: "center" }}>
+            Reset all progress
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // ─── STUDY ───
+  if (view === "study") {
+    return <StudyView
+      mode={quizMode} cards={activeCards} dueCards={getDueCards()} srsData={srsData}
+      saveSrs={saveSrs} sessionStats={sessionStats} saveStats={saveStats}
+      onBack={() => setView("home")}
+    />;
+  }
+
+  // ─── DIALOGUE ───
+  if (view === "dialogue") {
+    return <DialogueView
+      dialogues={DIALOGUES} idx={dialogueIdx} setIdx={setDialogueIdx}
+      onBack={() => setView("home")}
+    />;
+  }
+
+  // ─── STATS ───
+  if (view === "stats") {
+    const stats = getStats();
+    const pct = stats.total > 0 ? Math.round((stats.mastered / stats.total) * 100) : 0;
+    return (
+      <div style={{ background: C.bg, minHeight: "100vh", color: C.text, padding: 0 }}>
+        <div style={{ maxWidth: 520, margin: "0 auto", padding: "40px 20px" }}>
+          <button onClick={() => setView("home")} style={{ ...btnStyle(), border: "none", marginBottom: 20, padding: "8px 0" }}>← Back</button>
+          <h2 style={{ fontSize: 22, fontWeight: 800, color: C.accent, margin: "0 0 24px" }}>Progress</h2>
+          <div style={{ textAlign: "center", marginBottom: 32 }}>
+            <svg width="160" height="160" viewBox="0 0 160 160">
+              <circle cx="80" cy="80" r="70" fill="none" stroke={C.border} strokeWidth="12" />
+              <circle cx="80" cy="80" r="70" fill="none" stroke={C.green} strokeWidth="12"
+                strokeDasharray={`${pct * 4.4} ${440 - pct * 4.4}`}
+                strokeDashoffset="110" strokeLinecap="round"
+                style={{ transition: "stroke-dasharray 1s ease" }} />
+              <text x="80" y="72" textAnchor="middle" fill={C.text} fontSize="28" fontWeight="800">{pct}%</text>
+              <text x="80" y="96" textAnchor="middle" fill={C.textDim} fontSize="12">mastered</text>
+            </svg>
+          </div>
+          {chapters.map(ch => {
+            const chCards = ALL_CARDS.filter(c => c.chapter === ch);
+            const chMastered = chCards.filter(c => srsData[c.id]?.repetitions >= 3).length;
+            const chPct = Math.round((chMastered / chCards.length) * 100);
+            return (
+              <div key={ch} style={{ background: C.card, borderRadius: 10, padding: "12px 16px", marginBottom: 8 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+                  <span style={{ fontSize: 13, fontWeight: 600 }}>{ch}</span>
+                  <span style={{ fontSize: 12, color: C.textDim }}>{chMastered}/{chCards.length}</span>
+                </div>
+                <div style={{ background: C.border, borderRadius: 4, height: 6, overflow: "hidden" }}>
+                  <div style={{ background: C.green, height: "100%", width: `${chPct}%`, borderRadius: 4, transition: "width 0.5s" }} />
+                </div>
+              </div>
+            );
+          })}
+          <div style={{ marginTop: 24, background: C.card, borderRadius: 12, padding: 16 }}>
+            <div style={{ fontSize: 13, color: C.textDim, marginBottom: 8 }}>Session totals</div>
+            <div style={{ fontSize: 14 }}>
+              Reviewed: <b>{sessionStats.reviewed}</b> · Correct: <b style={{ color: C.green }}>{sessionStats.correct}</b> · Wrong: <b style={{ color: C.red }}>{sessionStats.wrong}</b> · Best streak: <b style={{ color: C.accent }}>{sessionStats.bestStreak}</b>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+  return null;
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
